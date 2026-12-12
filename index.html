@@ -1,0 +1,95 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>聖誕禮物抽獎</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#061627;color:#fff5db;font:16px system-ui,"Microsoft JhengHei",sans-serif}
+main{position:relative;display:grid;grid-template-columns:46% 54%;max-width:1240px;margin:auto;background:radial-gradient(ellipse at 22% 54%,#124042,transparent 46%),radial-gradient(ellipse at 76% 24%,#192f50,transparent 47%);overflow:hidden}
+canvas{display:block}#snow{position:absolute;width:100%;height:100%;pointer-events:none}section,aside{position:relative;text-align:center;align-self:center}aside canvas{width:100%}aside p{font:italic clamp(25px,4vw,56px) Georgia;color:#ffda90;margin:-7% 0 6%}
+section{padding:18px 5% 22px}h1{font-size:26px;letter-spacing:.14em;margin:0;color:#ffe2a0}
+#wheel{width:min(100%,370px);margin:auto}output{display:block;font-weight:700;font-size:20px;color:#ffda8e;min-height:36px;overflow-wrap:anywhere}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}header{margin:6px 0 10px}small{color:#aac6cd}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
+label{display:flex;align-items:center;padding:6px 10px;background:#142d43;border:1px solid #335067;border-radius:9px;color:#ffda91;font: bold 14px system-ui;gap:10px}
+input{min-width:0;width:100%;background:none;color:white;border:0;font:16px system-ui;outline:none}label:focus-within{border-color:gold}.won{background:#11493f}.won:after{content:'已抽';white-space:nowrap;color:#93edd1}
+footer{margin-top:14px}button{cursor:pointer;font:bold 16px system-ui;padding:11px 4%;border:1px solid #40566b;background:#19374c;color:white;border-radius:11px}button:hover{filter:brightness(1.2)}#go{flex:1;background:linear-gradient(#ed5162,#ba2544);border-color:#ff8790;font-size:19px}button:disabled{opacity:.6;cursor:default}
+.pop{animation:pop .65s}@keyframes pop{0%{transform:scale(.3)}65%{transform:scale(1.15)}}
+@media(max-width:720px){main{display:block}aside{width:195px;margin:auto}aside p{display:none}section{padding:0 3% 15px}#wheel{width:280px}label{padding:6px;gap:5px}}
+</style>
+<main><canvas id="snow" width="1200" height="800"></canvas>
+<aside><canvas id="tree" width="540" height="640"></canvas><p>Merry Christmas</p></aside>
+<section><h1>聖誕禮物抽獎</h1><canvas id="wheel" width="740" height="740"></canvas>
+<output aria-live="polite">祝你抽到喜歡的禮物！</output>
+<header><b>禮物清單</b><small>修改後按套用或 Enter</small><span id="count"></span></header>
+<div id="grid"></div><footer><button id="apply">套用</button><button id="go">開始抽獎</button><button id="reset">重設</button></footer></section></main>
+<script>
+const $=s=>document.querySelector(s), ctx=s=>$(s).getContext('2d'),T=ctx('#tree'),W=ctx('#wheel'),S=ctx('#snow'),out=$('output'),tau=2*Math.PI,d=tau/10,{sin,cos,random}=Math
+const items='巧克力 聖誕襪 彩色筆 小熊玩偶 筆記本 音樂盒 保溫杯 拼圖 餅乾禮盒 星空夜燈'.split(' ').map((v,i)=>{
+ let l=document.createElement('label'),a=document.createElement('input')
+ l.textContent=String(i+1).padStart(2,'0');a.value=v;a.maxLength=12;a.placeholder='空白略過';l.append(a);$('#grid').append(l)
+ a.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter')$('#apply').click()}
+ a.oninput=()=>{out.textContent='請套用新清單';$('#go').disabled=true}
+ return a})
+let used=new Set(),pool=[],angle=0,spin=null,audio,reveal=-10
+function sync(){
+ pool=[]
+ items.forEach((a,i)=>{a.disabled=used.has(i)||!!spin;a.parentNode.classList.toggle('won',used.has(i));if(!used.has(i)&&a.value.trim())pool.push(i)})
+ $('#count').textContent='剩 '+pool.length+' 件'
+ $('#reset').disabled=$('#apply').disabled=!!spin
+ $('#go').disabled=!!spin||!pool.length
+}
+$('#apply').onclick=()=>{sync();out.textContent=pool.length?'已套用禮物清單':'沒有可抽的禮物'}
+$('#reset').onclick=()=>{if(used.size&&!confirm('清除抽獎紀錄並保留禮物名稱？'))return;used.clear();sync();wheel();out.textContent='已重設抽獎紀錄'}
+$('#go').onclick=()=>{
+ try{audio??=new AudioContext();audio.resume()}catch{}
+ let i=pool[Math.floor(random()*pool.length)]
+ spin={i,start:performance.now()/1000,from:angle,delta:5*tau+((-i*d-angle)%tau+tau)%tau}
+ out.className='';out.textContent='抽獎中…';sync()
+}
+function sound(){
+ if(!audio)return
+ ;[659,831,988,1318].forEach((f,i)=>{
+ let o=audio.createOscillator(),g=audio.createGain(),s=audio.currentTime+i*.14
+ o.frequency.value=f;o.connect(g).connect(audio.destination);g.gain.setValueAtTime(.14,s);g.gain.exponentialRampToValueAtTime(.001,s+.65);o.start(s);o.stop(s+.7)})
+}
+function dot(c,x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,tau);c.fill()}
+const colors=['#bb3854','#12796f','#355392','#bb5939','#135b52']
+W.scale(2,2);W.translate(185,190)
+function wheel(){
+ W.clearRect(-185,-190,370,370)
+ dot(W,0,0,174,'#ffda88');dot(W,0,0,171,'#793c29')
+ for(let j=0;j<50;j++)dot(W,165*sin(j*tau/50),165*cos(j*tau/50),2.6,'#ffedbc')
+ W.save();W.rotate(angle)
+ for(let i=0;i<10;i++){
+ W.beginPath();W.moveTo(0,0);W.arc(0,0,157,-Math.PI/2-d/2,-Math.PI/2+d/2);W.closePath()
+ W.fillStyle=used.has(i)?'#344457':colors[i%5];W.fill();W.strokeStyle='#ffd692';W.stroke()
+ W.save();W.translate(0,-116);W.rotate(-angle-i*d);W.textAlign='center';W.fillStyle='#fff7dc';W.font='bold 24px system-ui';W.fillText(used.has(i)?'✓':i+1,0,8);W.restore();W.rotate(d)}
+ W.restore();dot(W,0,0,43,'#ffdc92');dot(W,0,0,39,'#741d38')
+ W.fillStyle='#ffdf97';W.fillRect(-19,-5,38,22);W.fillRect(-22,-13,44,7);W.fillStyle='#ad2541';W.fillRect(-3,-13,6,30)
+ for(let k of [-1,1]){W.beginPath();W.ellipse(k*8,-18,9,5,k*-.5,0,tau);W.lineWidth=3;W.strokeStyle='#ffdf97';W.stroke();W.lineWidth=1}
+ W.beginPath();W.moveTo(-16,-185);W.lineTo(16,-185);W.lineTo(0,-145);W.closePath();W.fillStyle='#fff1bb';W.fill();W.strokeStyle='#753522';W.stroke()
+}
+sync();wheel()
+const flakes=Array.from({length:185},()=>[random()*1200,random()*800,random()*48+15])
+const sprites=['#19ce90','#64ffbc','#b9ffdc','#ff526a','#ffcd55','#56baff','#ff86db'].map(color=>{
+ let a=document.createElement('canvas');a.width=a.height=36;let c=a.getContext('2d');c.shadowColor=color;c.shadowBlur=9;dot(c,18,18,4,color);dot(c,18,18,2,'white');return a})
+let pts=Array.from({length:5000},()=>{let h=Math.sqrt(random());return [h,h*210*(.58+.42*random()),random()*tau,Math.floor(random()*3),5+random()*12]})
+for(let j=0;j<450;j++){let h=.04+j/470;pts.push([h,215*h,h*6*tau,j%9?4:3+j/9%4,j%9?14:43])}
+function frame(ms){
+ let t=ms/1000
+ if(spin){
+ let {start,i,from,delta}=spin,u=Math.min(1,Math.max(0,(t-start)/4))
+ angle=from+delta*(1-(1-u)**4)
+ if(u===1){angle=-i*d;used.add(i);spin=null;reveal=t;sync();out.textContent='恭喜抽中 '+(i+1)+' 號 · '+items[i].value;out.className='pop';sound()}
+ wheel()}
+ S.clearRect(0,0,1200,800)
+ for(let [x,y,v] of flakes)dot(S,x+14*sin(t+y),(y+t*v)%800,v/32,'#daedff99')
+ if(t-reveal<2){let p=t-reveal;for(let j=0;j<85;j++)dot(S,875+sin(j)*p*360,250+cos(j)*p*330+300*p*p,5,colors[j%5])}
+ T.clearRect(0,0,540,640)
+ for(let [h,r,a,c,s] of pts){
+ let b=a+t*.75,z=sin(b)*r
+ T.globalAlpha=(s>20?.88:.56)+.12*sin(3*t+a)+(s>20?0:z/720)
+ T.drawImage(sprites[c],270+r*cos(b)-s/2,91+480*h+z*.21-s/2,s,s)}
+ T.globalAlpha=1;T.save();T.shadowBlur=26+12*sin(t*4);T.shadowColor='#ffba38';T.fillStyle='#ffdf74';T.beginPath()
+ for(let j=0;j<10;j++){let r=(j%2?15:36)+2*sin(t*4);T.lineTo(270+r*sin(j*d),70-r*cos(j*d))}
+ T.fill();T.fill();T.restore();requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script></html>
